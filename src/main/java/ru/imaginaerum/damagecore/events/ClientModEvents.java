@@ -9,6 +9,7 @@ import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.ChestOfWildCurren
 import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.SunkenBarrelRenderer;
 import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.SunkenBottleRenderer;
 import ru.imaginaerum.damagecore.entity.ModEntities;
+import ru.imaginaerum.damagecore.entity.ice_spikes.IceSpikeRenderer;
 
 import static ru.imaginaerum.damagecore.Damagecore_1_21_1_neo.MODID;
 
@@ -25,6 +26,7 @@ public class ClientModEvents {
         event.registerBlockEntityRenderer(DCBlockEntities.SUNKEN_BOTTLE.get(),
                 ctx -> new ru.imaginaerum.damagecore.Init.blocks.custom.sunken_bottle.SunkenBottleRenderer());
         event.registerEntityRenderer(ModEntities.SUNKEN_BARREL.get(), SunkenBarrelRenderer::new);
+        event.registerEntityRenderer(ModEntities.ICE_SPIKE.get(), IceSpikeRenderer::new);
     }
 
 }

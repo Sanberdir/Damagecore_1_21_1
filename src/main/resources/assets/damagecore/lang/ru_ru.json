@@ -9,6 +9,8 @@
 
   "higher_enchant.damagecore.fire_dash": "Огненный рывок",
   "higher_enchant.damagecore.fire_dash.desc": "Рывок вперёд, окутанный пламенем.",
+  "higher_enchant.damagecore.frosty_stomp": "Морозный топот",
+  "higher_enchant.damagecore.frosty_stomp.desc": "Обдаёт морозной волной",
   "gui.damagecore.higher.empty": "Нужен предмет с чарами стихий",
   "gui.damagecore.higher.cost": "Цена: %s ур.",
   "gui.damagecore.higher.cost_short": "%s ур.",

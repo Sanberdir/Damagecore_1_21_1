@@ -112,7 +112,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.2"
-    implementation("com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.5+mc.1.21.1") {
+    implementation("com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.6+mc.1.21.1") {
         transitive = false
     }
     implementation "curse.maven:imaginaerum-economy-core-1747925:9205520"

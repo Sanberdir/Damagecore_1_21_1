@@ -1,0 +1,35 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"up": {
+			"animation_length": 0.2917,
+			"bones": {
+				"spike": {
+					"position": {
+						"0.0": {
+							"vector": [0, -12, 0]
+						},
+						"0.25": {
+							"vector": [0, 0, 0]
+						}
+					}
+				}
+			}
+		},
+		"fall": {
+			"animation_length": 0.5833,
+			"bones": {
+				"spike": {
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, -12, 0]
+						}
+					}
+				}
+			}
+		}
+	}
+}

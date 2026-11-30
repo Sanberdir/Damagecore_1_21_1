@@ -52,7 +52,14 @@ public class ManaBarElement {
                 .map(stats -> BASE_MANA + stats.getStat(StatsType.MIND) * 0.5f)
                 .orElse(BASE_MANA);
     }
+    public static final float FROSTY_STOMP_COST = 3.0F;
 
+    public static boolean consumeMana(float amount) {
+        if (currentMana < amount) return false;
+
+        currentMana -= amount;
+        return true;
+    }
     public static float getMana()            { return currentMana; }
     public static void  setMana(float value) { currentMana = Math.max(0, Math.min(value, getMaxMana())); }
 

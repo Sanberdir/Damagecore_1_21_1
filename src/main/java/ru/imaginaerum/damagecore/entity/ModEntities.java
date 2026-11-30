@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.SunkenBarrelEntity;
 import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.SunkenBottleEntity;
 import ru.imaginaerum.damagecore.entity.chest_of_wild_currents.ChestOfWildCurrentsEntity;
+import ru.imaginaerum.damagecore.entity.ice_spikes.IceSpikeEntity;
 
 import static ru.imaginaerum.damagecore.Damagecore_1_21_1_neo.MODID;
 
@@ -36,4 +37,11 @@ public class ModEntities {
                             .clientTrackingRange(10)
                             .updateInterval(2)
                             .build("sunken_barrel"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<IceSpikeEntity>> ICE_SPIKE = ENTITY_TYPES.register("ice_spike",
+            () -> EntityType.Builder.<IceSpikeEntity>of(IceSpikeEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.8f) // Размер хитбокса (можно сделать 0, так как isPickable false)
+                    .clientTrackingRange(10)
+                    .build("ice_spike")
+    );
 }

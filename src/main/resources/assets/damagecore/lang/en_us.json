@@ -13,6 +13,8 @@
 
   "higher_enchant.damagecore.fire_dash": "Fire Dash",
   "higher_enchant.damagecore.fire_dash.desc": "A dash forward wreathed in flame.",
+  "higher_enchant.damagecore.frosty_stomp": "Frosty Stomp",
+  "higher_enchant.damagecore.frosty_stomp.desc": "Gives off a frosty wave",
   "gui.damagecore.higher.empty": "Needs an item with elemental enchantments",
   "gui.damagecore.higher.cost": "Cost: %s levels",
   "gui.damagecore.higher.cost_short": "%s lvl",

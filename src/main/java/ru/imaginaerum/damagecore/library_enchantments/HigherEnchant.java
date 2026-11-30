@@ -17,7 +17,8 @@ import java.util.function.Supplier;
 
 public enum HigherEnchant implements StringRepresentable {
 
-    FIRE_DASH("fire_dash", Element.FIRE, 5, () -> Items.FIRE_CHARGE);
+    FIRE_DASH("fire_dash", Element.FIRE, 5, () -> Items.FIRE_CHARGE),
+    FROSTY_STOMP("frosty_stomp", Element.WATER, 5, () -> Items.SNOWBALL);
 
     public static final Codec<HigherEnchant> CODEC = StringRepresentable.fromEnum(HigherEnchant::values);
     public static final IntFunction<HigherEnchant> BY_ID =

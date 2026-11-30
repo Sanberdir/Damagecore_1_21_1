@@ -1,6 +1,5 @@
-package ru.imaginaerum.damagecore.library_enchantments;
+package ru.imaginaerum.damagecore.library_enchantments.fire_dash;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.zigythebird.playeranim.animation.PlayerAnimResources;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
@@ -23,11 +22,14 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -43,12 +45,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-import org.joml.Vector3f;
 import ru.imaginaerum.damagecore.Damagecore_1_21_1_neo;
+import ru.imaginaerum.damagecore.hud.elements.ManaBarElement;
 import ru.imaginaerum.damagecore.library_damage.DamageContext;
 import ru.imaginaerum.damagecore.library_damage.DamageType;
 import ru.imaginaerum.damagecore.library_damage.ModDamageTypes;
 import ru.imaginaerum.damagecore.library_damage.TypedDamageSource;
+import ru.imaginaerum.damagecore.library_enchantments.HigherEnchant;
+import ru.imaginaerum.damagecore.library_enchantments.HigherEnchants;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -63,7 +67,7 @@ public final class HigherEnchantFireDash {
     public static final ResourceLocation LAYER_ID = ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "fire_dash");
     public static final ResourceLocation PREPARE_ANIMATION = ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "fire_charge_1");
     public static final ResourceLocation DASH_ANIMATION = ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "fire_charge_2");
-
+    public static final float FIRE_DASH_MANA_COST = 5.0F;
     public static final int DASH_DISTANCE_BLOCKS = 6;
     public static final int DASH_TICKS = 10;
     public static final float SPIN_START_TICK = 10.0F;
@@ -233,7 +237,10 @@ public final class HigherEnchantFireDash {
 
     @EventBusSubscriber(modid = Damagecore_1_21_1_neo.MODID, value = Dist.CLIENT)
     public static final class Client {
-
+        public static boolean isDashActive(Player player) {
+            DashState state = ACTIVE.get(player.getId());
+            return state != null && state.phase == 2;
+        }
         private static final Map<Integer, DashState> ACTIVE = new HashMap<>();
         private static final String[] ROTATABLE_BONES = {
                 "body", "right_arm", "left_arm", "right_leg", "left_leg", "head", "torso",
@@ -272,11 +279,17 @@ public final class HigherEnchantFireDash {
             if (player.getCooldowns().isOnCooldown(stack.getItem())) return;
             if (ACTIVE.containsKey(player.getId())) return;
 
+// Проверка маны
+            if (ManaBarElement.getMana() < FIRE_DASH_MANA_COST) return;
+
             PlayerAnimationController controller = controller(player);
             if (controller == null) return;
 
+            if (!ManaBarElement.consumeMana(FIRE_DASH_MANA_COST)) return;
+
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
+
             controller.triggerAnimation(PREPARE_ANIMATION);
             ACTIVE.put(player.getId(), new DashState(player, true, stack.getItem()));
             PacketDistributor.sendToServer(FireDashStart.INSTANCE);
@@ -322,6 +335,12 @@ public final class HigherEnchantFireDash {
                         state.dashX = -Mth.sin(yaw) * speed;
                         state.dashZ = Mth.cos(yaw) * speed;
                         state.dashTicks = 0;
+
+                        // звук выпуска огненного снаряда
+                        player.level().playLocalSound(
+                                player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS,
+                                1.0F, 0.9F + player.getRandom().nextFloat() * 0.2F, false);
                     }
                     continue;
                 }
@@ -342,7 +361,6 @@ public final class HigherEnchantFireDash {
                     if (state.dealer) {
                         spinHit(player, state);
                     }
-                    swordTrail(player, controller, state);
                 }
 
                 if (animationTick >= CONE_TICK && !state.coneDone) {
@@ -360,8 +378,6 @@ public final class HigherEnchantFireDash {
                     iterator.remove();
                 }
             }
-
-            aura(minecraft);
         }
 
         public static void handleSync(FireDashSync payload) {
@@ -431,51 +447,6 @@ public final class HigherEnchantFireDash {
             }
         }
 
-        private static void swordTrail(AbstractClientPlayer player, PlayerAnimationController controller, DashState state) {
-            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            PoseStack pose = controller.getBoneWorldPositionPoseStack("right_item", 1.0F, camera);
-            if (pose == null) {
-                pose = controller.getBoneWorldPositionPoseStack("right_arm", 1.0F, camera);
-            }
-            if (pose == null) return;
-
-            Vector3f translation = pose.last().pose().getTranslation(new Vector3f());
-            Vec3 position = new Vec3(translation.x, translation.y, translation.z).add(camera);
-
-            if (state.lastTrail != null) {
-                for (int i = 1; i <= 2; i++) {
-                    Vec3 point = state.lastTrail.lerp(position, i / 3.0D);
-                    spawnFlame(player, point, 0.025D);
-                }
-            }
-
-            spawnFlame(player, position, 0.035D);
-            state.lastTrail = position;
-        }
-
-        private static void spawnFlame(AbstractClientPlayer player, Vec3 position, double spread) {
-            var random = player.getRandom();
-            player.level().addParticle(
-                    ParticleTypes.FLAME,
-                    position.x + (random.nextDouble() - 0.5D) * 0.08D,
-                    position.y + (random.nextDouble() - 0.5D) * 0.08D,
-                    position.z + (random.nextDouble() - 0.5D) * 0.08D,
-                    (random.nextDouble() - 0.5D) * spread,
-                    (random.nextDouble() - 0.5D) * spread,
-                    (random.nextDouble() - 0.5D) * spread
-            );
-        }
-
-        private static void aura(Minecraft minecraft) {
-            if (minecraft.level.getGameTime() % 2L != 0L) return;
-
-            for (AbstractClientPlayer player : minecraft.level.players()) {
-                if (!player.isAlive() || player.isSpectator()) continue;
-                ItemStack stack = player.getMainHandItem();
-                if (stack.isEmpty() || !HigherEnchants.has(stack, HigherEnchant.FIRE_DASH)) continue;
-                spawnAura(player);
-            }
-        }
 
         private static void spawnAura(AbstractClientPlayer player) {
             var random = player.getRandom();
@@ -530,7 +501,6 @@ public final class HigherEnchantFireDash {
             double dashX;
             double dashZ;
             boolean coneDone;
-            Vec3 lastTrail;
 
             DashState(AbstractClientPlayer player, boolean dealer, Item startItem) {
                 this.player = player;
