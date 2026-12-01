@@ -24,6 +24,8 @@ import ru.imaginaerum.damagecore.api.skill_tree.skill_tree_renderer.Render;
 import ru.imaginaerum.damagecore.api.skill_tree.skill_tree_renderer.tabs.SideTabsRenderer;
 import ru.imaginaerum.damagecore.api.skill_tree.skill_tree_renderer.StatsPanelRenderer;
 import ru.imaginaerum.damagecore.client.TitleTabRenderer;
+import ru.imaginaerum.damagecore.library_stats.IPlayerStats;
+import ru.imaginaerum.damagecore.library_stats.PlayerStatsCapability;
 import ru.imaginaerum.damagecore.library_stats.StatChangePacket;
 import ru.imaginaerum.damagecore.library_stats.StatsType;
 import ru.imaginaerum.damagecore.mixin.AbstractContainerScreenAccessor;
@@ -264,14 +266,13 @@ public abstract class InventoryScreenMixin implements ISkillTreeAccessor {
                 SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
-    // -------------------------------------------------------------------------
-    // mouseClicked — кнопки статов
-    // -------------------------------------------------------------------------
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void damagecore$statsButtonsClick(double mouseX, double mouseY, int button,
                                               CallbackInfoReturnable<Boolean> cir) {
         if (!this.skillTreeVisible || button != 0) return;
-        if (Minecraft.getInstance().player == null) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
 
         InventoryScreen screen = (InventoryScreen) (Object) this;
 
@@ -279,18 +280,51 @@ public abstract class InventoryScreenMixin implements ISkillTreeAccessor {
         int topPos  = screen.getGuiTop();
 
         int scrollPx = StatsPanelRenderer.STRIP_DRAG_RANGE > 0
-                ? (damagecore$stripOffsetY * StatsPanelRenderer.SCROLL_MAX_PX) / StatsPanelRenderer.STRIP_DRAG_RANGE
+                ? (damagecore$stripOffsetY * StatsPanelRenderer.SCROLL_MAX_PX)
+                / StatsPanelRenderer.STRIP_DRAG_RANGE
                 : 0;
+
+        // Ограничиваем обработку кликов видимой областью списка
+        int listTop = topPos + 8;
+        int listBottom = topPos + 60;
+
+        if (mouseY < listTop || mouseY >= listBottom) return;
+
+        var stats = PlayerStatsCapability.get(mc.player).orElse(null);
+        if (stats == null) return;
+
+        int playerXp = StatsPanelRenderer.getClientXp(mc.player);
 
         for (int i = 0; i < StatsPanelRenderer.ROWS_TOTAL; i++) {
             StatsType statType = StatsType.values()[i];
-            int minusScreenX = leftPos + StatsPanelRenderer.MINUS_X;
-            int minusScreenY = topPos  + StatsPanelRenderer.MINUS_Y + i * StatsPanelRenderer.MINUS_STEP - scrollPx;
-            int plusScreenX  = leftPos + StatsPanelRenderer.PLUS_X;
-            int plusScreenY  = topPos  + StatsPanelRenderer.PLUS_Y  + i * StatsPanelRenderer.PLUS_STEP  - scrollPx;
 
+            int minusScreenX = leftPos + StatsPanelRenderer.MINUS_X;
+            int minusScreenY = topPos + StatsPanelRenderer.MINUS_Y
+                    + i * StatsPanelRenderer.MINUS_STEP - scrollPx;
+
+            int plusScreenX = leftPos + StatsPanelRenderer.PLUS_X;
+            int plusScreenY = topPos + StatsPanelRenderer.PLUS_Y
+                    + i * StatsPanelRenderer.PLUS_STEP - scrollPx;
+
+            int pressCount = stats.getPressCount(statType);
+            int nextCost = stats.getNextCost(statType);
+
+            boolean plusBlocked =
+                    pressCount >= IPlayerStats.MAX_LEVEL
+                            || playerXp < nextCost;
+
+            boolean minusBlocked =
+                    pressCount <= 0
+                            || !SaveConfirmDialog.canUndo(statType);
+
+            // PLUS
             if (mouseX >= plusScreenX && mouseX < plusScreenX + 11 / 1.2f
                     && mouseY >= plusScreenY && mouseY < plusScreenY + 7 / 1.2f) {
+
+                if (plusBlocked) {
+                    cir.setReturnValue(true);
+                    return;
+                }
 
                 SaveConfirmDialog.markChanged(statType, true);
                 PacketDistributor.sendToServer(new StatChangePacket(statType, true));
@@ -298,13 +332,19 @@ public abstract class InventoryScreenMixin implements ISkillTreeAccessor {
                 cir.setReturnValue(true);
                 return;
             }
+
+            // MINUS
             if (mouseX >= minusScreenX && mouseX < minusScreenX + 11 / 1.2f
                     && mouseY >= minusScreenY && mouseY < minusScreenY + 7 / 1.2f) {
 
-                if (SaveConfirmDialog.canUndo(statType)) {
-                    SaveConfirmDialog.markChanged(statType, false);
-                    PacketDistributor.sendToServer(new StatChangePacket(statType, false));
+                if (minusBlocked) {
+                    cir.setReturnValue(true);
+                    return;
                 }
+
+                SaveConfirmDialog.markChanged(statType, false);
+                PacketDistributor.sendToServer(new StatChangePacket(statType, false));
+
                 cir.setReturnValue(true);
                 return;
             }
