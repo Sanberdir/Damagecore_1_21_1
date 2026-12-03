@@ -23,7 +23,7 @@ public class IceSpikeEntity extends Entity implements GeoEntity {
     // Анимация: подъём → пауза → уход вниз
     private static final RawAnimation RISE_AND_FALL = RawAnimation.begin()
             .thenPlay("up")
-            .thenWait(60)
+            .thenWait(70)
             .thenPlay("fall");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);

@@ -509,7 +509,7 @@ public final class HigherEnchantFrostyStomp {
                 zone.freezeTerrain(player.serverLevel());   // <-- снег и лёд
 
                 RandomSource random = player.level().random;
-                int spikeCount = 8 + random.nextInt(5); // 8–12 шипов
+                int spikeCount = 16 + random.nextInt(7); // 8–12 шипов
                 int placed = 0;
                 int attempts = 0;
 
@@ -534,7 +534,7 @@ public final class HigherEnchantFrostyStomp {
                     // -0.05: основание чуть утоплено в блок, чтобы не было щели
                     spike.moveTo(x, groundY - 0.05D, z, random.nextFloat() * 360f, 0f);
                     // ice_spike_1 — 25%, ice_spike_2 — 75%
-                    int variant = random.nextInt(4) == 0 ? 0 : 1;
+                    int variant = random.nextInt(10) == 0 ? 0 : 1;
                     float tilt = (random.nextFloat() * 90f) - 45f;
                     spike.setupSpike(variant, tilt);
                     player.level().addFreshEntity(spike);
