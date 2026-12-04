@@ -20,7 +20,8 @@ public class ManaBarElement {
 
     private static final int TEXTURE_BAR_WIDTH = 32;
     private static final int EDGE_WIDTH = 6;
-
+    public static final float FROSTY_STOMP_COST = 3.0F;
+    public static final float AMETHYST_PUNISHMENT_COST = 5.0F;
     private static final int BAR_X = 47;
     private static final int BAR_Y = 25;
     private static final int BAR_W = 26;
@@ -52,8 +53,6 @@ public class ManaBarElement {
                 .map(stats -> BASE_MANA + stats.getStat(StatsType.MIND) * 0.5f)
                 .orElse(BASE_MANA);
     }
-    public static final float FROSTY_STOMP_COST = 3.0F;
-
     public static boolean consumeMana(float amount) {
         if (currentMana < amount) return false;
 

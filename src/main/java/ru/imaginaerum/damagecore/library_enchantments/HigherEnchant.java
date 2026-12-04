@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 public enum HigherEnchant implements StringRepresentable {
 
     FIRE_DASH("fire_dash", Element.FIRE, 5, () -> Items.FIRE_CHARGE),
+    AMETHYST_PUNISHMENT("amethyst_punishment", Element.EARTH, 5, () -> Items.AMETHYST_SHARD),
     FROSTY_STOMP("frosty_stomp", Element.WATER, 5, () -> Items.SNOWBALL);
 
     public static final Codec<HigherEnchant> CODEC = StringRepresentable.fromEnum(HigherEnchant::values);

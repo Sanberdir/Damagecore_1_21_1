@@ -11,6 +11,8 @@
   "higher_enchant.damagecore.fire_dash.desc": "Рывок вперёд, окутанный пламенем.",
   "higher_enchant.damagecore.frosty_stomp": "Морозный топот",
   "higher_enchant.damagecore.frosty_stomp.desc": "Обдаёт морозной волной",
+  "higher_enchant.damagecore.amethyst_punishment": "Аметистовая кара",
+  "higher_enchant.damagecore.amethyst_punishment.desc": "Отбрось врагов назад",
   "gui.damagecore.higher.empty": "Нужен предмет с чарами стихий",
   "gui.damagecore.higher.cost": "Цена: %s ур.",
   "gui.damagecore.higher.cost_short": "%s ур.",
