@@ -95,23 +95,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Аметистовая кара.
- *
- * Хронология (тики, 20 = 1 сек):
- *   0 ..  12  — игрок с силой втыкает меч (0.6 сек).
- *   12        — УДАР В ЗЕМЛЮ: от игрока бегут светящиеся трещины-«молнии»,
- *               по ним вырастают аметисты (чем дальше — тем крупнее). Кристаллы бьют режущим + колющим.
- *   12 .. 26  — игрок выдёргивает меч (14 тиков).
- *   26        — УДАРНАЯ ВОЛНА: отбрасывает всех вокруг, дробящий урон. Волна идёт от игрока наружу,
- *               за ней кристаллы ныряют в землю, а когда кристалл скрылся — под ним гаснет и полоса.
- *
- * Анимация: assets/.../animations/amethyst_punishment (длина 26 тиков = 1.3 сек:
- * касание землёй на 12-м тике, меч выдернут на 26-м).
- *
- * Кристаллы — ванильные BlockDisplay (amethyst_cluster), поэтому отдельный рендерер/сущность не нужны.
- * Светящиеся трещины рисуются на клиенте (RenderType.lightning) по точкам, присланным сервером.
- */
 public final class HigherEnchantAmethystPunishment {
     public static final ResourceLocation LAYER_ID =
             ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "amethyst_punishment");
@@ -769,7 +752,16 @@ public final class HigherEnchantAmethystPunishment {
                 "body", "right_arm", "left_arm", "right_leg", "left_leg", "head", "torso",
                 "right_item", "left_item"
         };
+        private static float lightningNoise(int seed) {
+            int h = seed;
+            h ^= h >>> 16;
+            h *= 0x7feb352d;
+            h ^= h >>> 15;
+            h *= 0x846ca68b;
+            h ^= h >>> 16;
 
+            return (h & 0x00FFFFFF) / 16777215.0F;
+        }
         // слои светящейся полосы: {полуширина, R, G, B, alpha}
         // Убрали белый цвет, сделали более глубокий фиолетовый
         // слои светящейся полосы: {полуширина, R, G, B, alpha}
@@ -883,11 +875,12 @@ public final class HigherEnchantAmethystPunishment {
             // поэтому сначала целиком рисуем тёмную щель, закрываем её, и только потом — свечение.
             for (int pass = 0; pass < 2; pass++) {
                 boolean darkPass = pass == 0;
-                RenderType type = darkPass ? RenderType.debugQuads() : RenderType.lightning();
+                RenderType type = RenderType.debugQuads();
                 VertexConsumer vc = buffers.getBuffer(type);
 
                 for (ClientCrack crack : CRACKS) {
                     float a = crack.age + partial;
+
                     int pathIndex = 0;
                     for (CrackPath path : crack.paths) {
                         pathIndex++;
@@ -915,13 +908,30 @@ public final class HigherEnchantAmethystPunishment {
 
 
                             if (darkPass) {
-                                ribbon(vc, m, ax, ay + 0.03F, az, bx, by + 0.03F, bz,
-                                        DARK_HALF_WIDTH * taper, 100, 50, 150, 230);
+                                continue;
                             } else {
-                                float flicker = 0.9F + 0.1F * Mth.sin(a * 1.3F + i * 1.7F + pathIndex * 0.5F);
-                                for (float[] layer : RIBBON_LAYERS) {
-                                    ribbon(vc, m, ax, ay + 0.045F, az, bx, by + 0.045F, bz, layer[0] * taper,
-                                            (int) layer[1], (int) layer[2], (int) layer[3], (int) (layer[4] * flicker));
+                                // Постоянное свечение без мерцания
+                                float intensity = 1.0F;
+                                float widthPulse = 1.0F;
+
+                                for (int layerIndex = 0; layerIndex < RIBBON_LAYERS.length; layerIndex++) {
+                                    float[] layer = RIBBON_LAYERS[layerIndex];
+
+                                    // Каждый следующий слой выше предыдущего на 0.02 блока
+                                    float layerY = layerIndex * 0.02F;
+                                    float yOffset = 0.08F + layerY;
+
+                                    int alpha = Mth.clamp((int) layer[4], 0, 255);
+
+                                    ribbon(vc, m,
+                                            ax, ay + yOffset, az,
+                                            bx, by + yOffset, bz,
+                                            layer[0] * taper,
+                                            (int) layer[1],
+                                            (int) layer[2],
+                                            (int) layer[3],
+                                            alpha
+                                    );
                                 }
                             }
                         }
@@ -934,27 +944,36 @@ public final class HigherEnchantAmethystPunishment {
         }
 
         private static void ribbon(VertexConsumer vc, Matrix4f m,
-                                   float ax, float ay, float az, float bx, float by, float bz,
+                                   float ax, float ay, float az,
+                                   float bx, float by, float bz,
                                    float w, int r, int g, int b, int al) {
-            float dx = bx - ax, dz = bz - az;
+
+            float dx = bx - ax;
+            float dz = bz - az;
+
             float len = Mth.sqrt(dx * dx + dz * dz);
             if (len < 1.0E-4F) return;
-            float ux = dx / len, uz = dz / len;
-            float ext = w * 0.7F;
-            ax -= ux * ext; az -= uz * ext;
-            bx += ux * ext; bz += uz * ext;
-            float nx = -uz * w, nz = ux * w;
 
-            // двусторонний квад (на случай отсечения граней)
+            float ux = dx / len;
+            float uz = dz / len;
+
+            // Перпендикуляр к направлению трещины
+            float nx = -uz * w;
+            float nz = ux * w;
+
+            // Небольшой нахлёст только для устранения зазоров
+            float ext = 0.01F;
+
+            ax -= ux * ext;
+            az -= uz * ext;
+            bx += ux * ext;
+            bz += uz * ext;
+
+            // Один quad, без повторного рисования обратной стороны
             vertex(vc, m, ax + nx, ay, az + nz, r, g, b, al);
             vertex(vc, m, ax - nx, ay, az - nz, r, g, b, al);
             vertex(vc, m, bx - nx, by, bz - nz, r, g, b, al);
             vertex(vc, m, bx + nx, by, bz + nz, r, g, b, al);
-
-            vertex(vc, m, bx + nx, by, bz + nz, r, g, b, al);
-            vertex(vc, m, bx - nx, by, bz - nz, r, g, b, al);
-            vertex(vc, m, ax - nx, ay, az - nz, r, g, b, al);
-            vertex(vc, m, ax + nx, ay, az + nz, r, g, b, al);
         }
 
         private static void vertex(VertexConsumer vc, Matrix4f m, float x, float y, float z,

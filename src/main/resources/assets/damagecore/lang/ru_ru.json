@@ -13,6 +13,8 @@
   "higher_enchant.damagecore.frosty_stomp.desc": "Обдаёт морозной волной",
   "higher_enchant.damagecore.amethyst_punishment": "Аметистовая кара",
   "higher_enchant.damagecore.amethyst_punishment.desc": "Отбрось врагов назад",
+  "higher_enchant.damagecore.gust_aer": "Порыв",
+  "higher_enchant.damagecore.gust_aer.desc": "Позволяет атаковать вихревой атакой",
   "gui.damagecore.higher.empty": "Нужен предмет с чарами стихий",
   "gui.damagecore.higher.cost": "Цена: %s ур.",
   "gui.damagecore.higher.cost_short": "%s ур.",

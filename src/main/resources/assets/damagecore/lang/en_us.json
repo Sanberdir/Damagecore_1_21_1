@@ -17,6 +17,8 @@
   "higher_enchant.damagecore.frosty_stomp.desc": "Gives off a frosty wave",
   "higher_enchant.damagecore.amethyst_punishment": "Amethyst Punishment",
   "higher_enchant.damagecore.amethyst_punishment.desc": "Drive the enemies back",
+  "higher_enchant.damagecore.gust_aer": "Dust Aer",
+  "higher_enchant.damagecore.gust_aer.desc": "Allows for a whirlwind attack",
   "gui.damagecore.higher.empty": "Needs an item with elemental enchantments",
   "gui.damagecore.higher.cost": "Cost: %s levels",
   "gui.damagecore.higher.cost_short": "%s lvl",
