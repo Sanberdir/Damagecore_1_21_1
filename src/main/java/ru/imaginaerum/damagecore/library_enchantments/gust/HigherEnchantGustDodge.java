@@ -60,7 +60,7 @@ public final class HigherEnchantGustDodge {
             ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "gust_dodge");
     public static final ResourceLocation DODGE_ANIMATION =
             ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "gust_dodge");
-    /** Фаза 2 — подготовка после скольжения назад. */
+    /** Фаза 2 — подготовка после прыжка назад. */
     public static final ResourceLocation CHARGE_ANIMATION =
             ResourceLocation.fromNamespaceAndPath(Damagecore_1_21_1_neo.MODID, "gust_preparation_strike");
     /** Фаза 3 — удар с рывком вперёд. */
@@ -76,13 +76,17 @@ public final class HigherEnchantGustDodge {
     /** Максимальное время ожидания отпускания ПКМ в фазе charge. */
     public static final float CHARGE_MAX_WAIT_TICKS = 100.0F; // 5 секунд
 
-    // ---- Скольжение назад ----
-    /** Сколько блоков игрок проскальзывает назад за фазу 1. */
-    public static final double SLIDE_BACK_DISTANCE = 3.0D;
-    /** Сколько тиков длится скольжение (быстро). */
-    public static final float SLIDE_DURATION_TICKS = 12.0F;
-    /** Старт скольжения внутри фазы 1. */
-    public static final float SLIDE_START_TICK = 2.0F;
+    // ---- Прыжок назад ----
+    /** Старт прыжка внутри фазы 1 (тик анимации). */
+    public static final float JUMP_START_TICK = 2.0F;
+    /** Длительность прыжка (тики) — за это время игрок поднимается и опускается. */
+    public static final float JUMP_DURATION_TICKS = 10.0F;
+    /** Горизонтальная дистанция назад за прыжок (блоков). */
+    public static final double JUMP_BACK_DISTANCE = 3.0D;
+    /** Начальный вертикальный импульс прыжка (блоков/тик). */
+    public static final double JUMP_UP_IMPULSE = 0.42D;
+    /** Гравитация, применяемая к вертикали во время прыжка (блоков/тик²). */
+    public static final double JUMP_GRAVITY = 0.08D;
 
     // ---- Удар ----
     public static final double FORWARD_LUNGE = 3.0D;
@@ -393,22 +397,41 @@ public final class HigherEnchantGustDodge {
         }
 
         // -------------------------------------------------------------
-        // Фаза 1: быстрое скольжение назад на 3 блока
+        // Фаза 1: прыжок назад с подъёмом
         // -------------------------------------------------------------
         private static void tickDodge(DodgeState state, AbstractClientPlayer player,
                                       PlayerAnimationController controller,
                                       float tick, Iterator<Map.Entry<Integer, DodgeState>> it,
                                       Minecraft mc) {
-            if (!state.sliding && tick >= SLIDE_START_TICK
-                    && tick < SLIDE_START_TICK + SLIDE_DURATION_TICKS) {
-                state.sliding = true;
+            // Старт прыжка: один раз задаём начальный импульс
+            if (!state.jumpStarted && tick >= JUMP_START_TICK) {
+                state.jumpStarted = true;
+                state.jumpTick = 0;
+                Vec3 back = flatLook(player.getYRot()).scale(-JUMP_BACK_DISTANCE / JUMP_DURATION_TICKS);
+                player.setDeltaMovement(back.x, JUMP_UP_IMPULSE, back.z);
+                player.hurtMarked = true;
+                player.setOnGround(false);
             }
-            if (state.sliding && tick < SLIDE_START_TICK + SLIDE_DURATION_TICKS) {
-                // Линейное скольжение назад: суммарно 3 блока за SLIDE_DURATION_TICKS тиков.
-                double speedPerTick = SLIDE_BACK_DISTANCE / SLIDE_DURATION_TICKS;
-                Vec3 back = flatLook(player.getYRot()).scale(-speedPerTick);
-                // Гасим вертикаль, чтобы не проваливаться/взлетать
-                player.setDeltaMovement(back.x, player.getDeltaMovement().y, back.z);
+
+            // Пока прыжок активен — каждый тик добавляем гравитацию и держим горизонталь
+            if (state.jumpStarted && state.jumpTick < JUMP_DURATION_TICKS) {
+                state.jumpTick++;
+
+                double vx = player.getDeltaMovement().x;
+                double vy = player.getDeltaMovement().y - JUMP_GRAVITY;
+                double vz = player.getDeltaMovement().z;
+
+                // Горизонталь: равномерное движение назад (если ещё не приземлились)
+                Vec3 back = flatLook(player.getYRot()).scale(-JUMP_BACK_DISTANCE / JUMP_DURATION_TICKS);
+                vx = back.x;
+                vz = back.z;
+
+                // Если приземлились — гасим вертикаль
+                if (player.onGround() && vy < 0) {
+                    vy = 0.0D;
+                }
+
+                player.setDeltaMovement(vx, vy, vz);
                 player.hurtMarked = true;
             }
 
@@ -416,7 +439,8 @@ public final class HigherEnchantGustDodge {
             if (tick >= dodgeLen - 0.5F) {
                 // Переход в фазу 2 — charge (без урона, ждём отпускания ПКМ)
                 state.phase = Phase.CHARGE;
-                state.sliding = false;
+                state.jumpStarted = false;
+                state.jumpTick = 0;
                 // Жёстко гасим инерцию, чтобы игрок застыл
                 player.setDeltaMovement(0.0D, player.getDeltaMovement().y, 0.0D);
                 player.hurtMarked = true;
@@ -571,7 +595,8 @@ public final class HigherEnchantGustDodge {
             final boolean dealer;
             final Item startItem;
             int age;
-            boolean sliding;
+            boolean jumpStarted;
+            float jumpTick;
             boolean slashApplied;
             Phase phase = Phase.DODGE;
             DodgeState(AbstractClientPlayer player, boolean dealer, Item startItem) {
